@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PaperChatBot</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f1117;
+      color: #e1e4e8;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 14px 24px;
+      border-bottom: 1px solid #21262d;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #161b22;
+    }
+
+    header h1 { font-size: 18px; font-weight: 600; color: #58a6ff; }
+
+    #new-chat {
+      background: none;
+      border: 1px solid #30363d;
+      color: #8b949e;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all .15s;
+    }
+    #new-chat:hover { border-color: #58a6ff; color: #58a6ff; }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .msg {
+      display: flex;
+      gap: 12px;
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .msg.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .msg.user .avatar { background: #1f6feb; color: #fff; }
+    .msg.assistant .avatar { background: #21262d; color: #58a6ff; border: 1px solid #30363d; }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 12px;
+      line-height: 1.6;
+      font-size: 14px;
+      max-width: calc(100% - 48px);
+      word-break: break-word;
+    }
+    .msg.user .bubble { white-space: pre-wrap; }
+    .msg.assistant .bubble ul, .msg.assistant .bubble ol {
+      padding-left: 20px;
+      margin: 8px 0;
+    }
+    .msg.assistant .bubble li {
+      display: list-item;
+      margin-bottom: 10px;
+      line-height: 1.6;
+    }
+    .msg.assistant .bubble p { margin: 4px 0; }
+
+    .msg.user .bubble {
+      background: #1f6feb;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.assistant .bubble {
+      background: #161b22;
+      border: 1px solid #21262d;
+      color: #e1e4e8;
+      border-bottom-left-radius: 4px;
+    }
+
+    .citations {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #30363d;
+      font-size: 12px;
+      color: #8b949e;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .citation-tag {
+      background: #21262d;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      padding: 2px 8px;
+      color: #58a6ff;
+      text-decoration: none;
+    }
+    .citation-tag:hover { border-color: #58a6ff; background: #1f2937; }
+
+    .cursor::after {
+      content: "▋";
+      animation: blink .7s step-end infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    #input-area {
+      padding: 16px 24px 24px;
+      border-top: 1px solid #21262d;
+      background: #0f1117;
+    }
+
+    #input-row {
+      display: flex;
+      gap: 10px;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    #user-input {
+      flex: 1;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      color: #e1e4e8;
+      padding: 12px 14px;
+      font-size: 14px;
+      resize: none;
+      min-height: 48px;
+      max-height: 160px;
+      outline: none;
+      font-family: inherit;
+      line-height: 1.5;
+      transition: border-color .15s;
+    }
+    #user-input:focus { border-color: #58a6ff; }
+    #user-input::placeholder { color: #484f58; }
+
+    #send-btn {
+      background: #1f6feb;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      padding: 0 18px;
+      cursor: pointer;
+      font-size: 18px;
+      transition: background .15s;
+      align-self: flex-end;
+      height: 48px;
+    }
+    #send-btn:hover { background: #388bfd; }
+    #send-btn:disabled { background: #21262d; color: #484f58; cursor: not-allowed; }
+
+    #empty-state {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #484f58;
+      font-size: 14px;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #empty-state span { font-size: 36px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>PaperChatBot</h1>
+    <button id="new-chat">+ New Chat</button>
+  </header>
+
+  <div id="messages">
+    <div id="empty-state">
+      <span>💬</span>
+      Send a message to start the conversation
+    </div>
+  </div>
+
+  <div id="input-area">
+    <div id="input-row">
+      <textarea id="user-input" placeholder="Type a message… (Enter to send, Shift+Enter for newline)" rows="1"></textarea>
+      <button id="send-btn">➤</button>
+    </div>
+  </div>
+
+  <script>
+    const messagesEl = document.getElementById('messages');
+    const inputEl = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    const newChatBtn = document.getElementById('new-chat');
+    const emptyState = document.getElementById('empty-state');
+
+    const genId = () => typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    let convId = genId();
+    let streaming = false;
+
+    function appendMsg(role, text = '') {
+      emptyState.style.display = 'none';
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      div.innerHTML = `
+        <div class="avatar">${role === 'user' ? 'U' : 'AI'}</div>
+        <div class="bubble"></div>
+      `;
+      const bubble = div.querySelector('.bubble');
+      bubble.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return bubble;
+    }
+
+    async function sendMessage() {
+      const text = inputEl.value.trim();
+      if (!text || streaming) return;
+
+      inputEl.value = '';
+      inputEl.style.height = 'auto';
+      streaming = true;
+      sendBtn.disabled = true;
+
+      appendMsg('user', text);
+      const bubble = appendMsg('assistant');
+      const answerSpan = document.createElement('div');
+      bubble.appendChild(answerSpan);
+      bubble.classList.add('cursor');
+      let fullAnswer = '';
+
+      try {
+        const resp = await fetch('/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text, conversation_id: convId }),
+        });
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '', lastEvent = '';
+
+        outer: while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split(/\r?\n/);
+          buf = lines.pop();
+          for (const line of lines) {
+            if (line.startsWith('event:')) {
+              lastEvent = line.slice(6).trim();
+              continue;
+            }
+            if (!line.startsWith('data:')) continue;
+            const data = line.slice(6);
+            if (lastEvent === 'citations') {
+              // Render citation tags below the answer
+              const cites = JSON.parse(data);
+              if (cites.length) {
+                const div = document.createElement('div');
+                div.className = 'citations';
+                cites.forEach(c => {
+                  const tag = document.createElement('a');
+                  tag.className = 'citation-tag';
+                  tag.textContent = `${c.label ?? c.source} · p.${c.page}`;
+                  tag.href = `/paper/${encodeURIComponent(c.source)}#page=${c.page}`;
+                  tag.target = '_blank';
+                  div.appendChild(tag);
+                });
+                bubble.appendChild(div);
+              }
+              lastEvent = '';
+              continue;
+            }
+            if (data === '[DONE]') {
+              answerSpan.innerHTML = marked.parse(fullAnswer);
+              break outer;
+            }
+            fullAnswer += data.replace(/\\n/g, '\n');
+            answerSpan.textContent = fullAnswer;
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+          }
+        }
+      } catch (e) {
+        bubble.textContent = 'Error: ' + (e?.message || String(e));
+        console.error(e);
+      } finally {
+        bubble.classList.remove('cursor');
+        streaming = false;
+        sendBtn.disabled = false;
+        inputEl.focus();
+      }
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    inputEl.addEventListener('input', () => {
+      inputEl.style.height = 'auto';
+      inputEl.style.height = Math.min(inputEl.scrollHeight, 160) + 'px';
+    });
+
+    newChatBtn.addEventListener('click', async () => {
+      await fetch(`/chat/${convId}`, { method: 'DELETE' });
+      convId = genId();
+      messagesEl.innerHTML = '';
+      messagesEl.appendChild(emptyState);
+      emptyState.style.display = '';
+    });
+  </script>
+</body>
+</html>

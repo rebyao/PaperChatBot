@@ -1,0 +1,9 @@
+agent-framework>=1.0.0rc4
+fastapi>=0.135
+uvicorn[standard]>=0.41
+sse-starlette>=3.3
+python-dotenv>=1.2
+qdrant-client>=1.17
+pypdf>=6.8
+rank-bm25>=0.2
+openai>=2.0
